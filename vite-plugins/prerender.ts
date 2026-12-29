@@ -159,6 +159,7 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
           url: '/docs',
           entry: null,
           dirDest: join(outDir, 'docs', 'index.html'),
+          flatDest: join(outDir, 'docs.html'), // or /docs redirects to /docs/
           ogRel: 'assets/og/docs-index.png',
         },
         // Changelog listing — a synthetic entry rides pageHtml() so the route
