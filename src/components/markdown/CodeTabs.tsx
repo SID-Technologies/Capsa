@@ -1,6 +1,7 @@
-import { Children, cloneElement, isValidElement } from 'react';
+import { Children, cloneElement, isValidElement, useId } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { GlideMark } from '../motion/GlideMark';
 import { LANG_LABELS } from './CodeBlock';
 
 // Tabbed code samples with GLOBAL language state. Authoring:
@@ -35,6 +36,7 @@ function readLang(child: ReactElement): string {
 
 export default function CodeTabs({ children }: { children?: ReactNode }) {
   const { language, setLanguage } = useLanguage();
+  const id = useId();
 
   const tabs: Tab[] = Children.toArray(children)
     .filter(isValidElement)
@@ -65,6 +67,7 @@ export default function CodeTabs({ children }: { children?: ReactNode }) {
               aria-selected={isActive}
               onClick={() => setLanguage(t.lang)}
               style={{
+                position: 'relative',
                 appearance: 'none',
                 border: 'none',
                 background: 'transparent',
@@ -74,10 +77,11 @@ export default function CodeTabs({ children }: { children?: ReactNode }) {
                 fontFamily: "'Space Grotesk', sans-serif",
                 fontWeight: isActive ? 600 : 400,
                 color: isActive ? 'var(--accent, #3b82f6)' : 'var(--colorPress, #999)',
-                borderBottom: `2px solid ${isActive ? 'var(--accent, #3b82f6)' : 'transparent'}`,
+                borderBottom: '2px solid transparent',
                 marginBottom: -1,
               }}
             >
+              {isActive && <GlideMark group={id} className="sid-glide-underline" />}
               {LANG_LABELS[t.lang] ?? t.lang.toUpperCase()}
             </button>
           );

@@ -81,7 +81,8 @@ export default function DocPage() {
       </Helmet>
 
       {/* Middle column — the ONLY thing that scrolls. */}
-      <YStack className="sid-doc-content" flex={1} height="100%" minWidth={0} overflow="scroll">
+      {/* Keyed, so every page starts at the top. */}
+      <YStack key={slug} className="sid-doc-content" flex={1} height="100%" minWidth={0} overflow="scroll">
         <XStack justifyContent="center" paddingHorizontal="$5">
           {/* Centered reading column */}
           <YStack flex={1} maxWidth={768} paddingVertical="$7" paddingHorizontal="$3" minWidth={0}>

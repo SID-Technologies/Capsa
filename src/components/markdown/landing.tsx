@@ -4,6 +4,7 @@ import { YStack, XStack, H1, H3, Paragraph, Text } from 'tamagui';
 
 import { NavIcon } from '../../lib/navIcons';
 import { anchorNavProps } from '../../lib/navLink';
+import { RevealText } from '../motion/RevealText';
 
 // Landing-page authoring components, available in content/home.mdx (merged
 // into the MDX map by HomePage). Cards follow the SeeAlso/DocsIndex idiom.
@@ -14,8 +15,8 @@ export const Hero: FC<{ title: string; tagline?: string; children?: ReactNode }>
   children,
 }) => (
   <YStack alignItems="center" gap="$4" paddingTop="$10" paddingBottom="$8">
-    <H1 fontWeight="700" fontSize={52} lineHeight={60} textAlign="center" maxWidth={780}>
-      {title}
+    <H1 fontWeight="700" fontSize={52} lineHeight={60} textAlign="center" maxWidth={780} aria-label={title}>
+      <RevealText text={title} />
     </H1>
     {tagline && (
       <Paragraph size="$6" color="$colorPress" textAlign="center" maxWidth={640}>

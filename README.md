@@ -124,4 +124,5 @@ Vite · React 19 · TypeScript · Tamagui · MDX · Scalar (OpenAPI) · Pagefind
 
 ## License
 
-[Apache-2.0](./LICENSE).
+[Apache-2.0](./LICENSE). Third-party code is listed in
+[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

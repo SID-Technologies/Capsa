@@ -14,6 +14,7 @@ import { SITE_NAME, GITHUB_URL } from '../../lib/site';
 import { IS_PUBLIC } from '../../lib/auth';
 import { HAS_HOME } from '../../hooks/useDocs';
 import { anchorNavProps } from '../../lib/navLink';
+import { GlideMark } from '../motion/GlideMark';
 import { useCommandPalette } from './CommandPalette';
 
 const modeOptions: { value: ThemeMode; label: string; Icon: typeof Sun }[] = [
@@ -99,15 +100,17 @@ const TopNav: FC<TopNavProps> = ({
               key={t.tab}
               {...anchorNavProps(tabHref(i), () => navigate(tabHref(i)))}
               aria-current={active ? 'true' : undefined}
+              position="relative"
               alignItems="center"
               gap="$2"
               height={56}
               paddingHorizontal="$3"
               cursor="pointer"
               borderBottomWidth={2}
-              borderBottomColor={active ? '$accent' : 'transparent'}
-              hoverStyle={{ borderBottomColor: active ? '$accent' : '$borderColor' }}
+              borderBottomColor="transparent"
+              hoverStyle={{ borderBottomColor: active ? 'transparent' : '$borderColor' }}
             >
+              {active && <GlideMark group="tabs" className="sid-glide-underline" />}
               <NavIcon name={t.icon} size={15} />
               <Text
                 fontSize={14}
@@ -184,7 +187,7 @@ const TopNav: FC<TopNavProps> = ({
                 <Text fontSize={12} fontWeight="500" color="$color10">
                   Mode
                 </Text>
-                <XStack gap={4}>
+                <XStack className="sid-glide-list" gap={4}>
                   {modeOptions.map(({ value, label, Icon }) => (
                     <XStack
                       key={value}
@@ -194,10 +197,12 @@ const TopNav: FC<TopNavProps> = ({
                       gap={6}
                       alignItems="center"
                       cursor="pointer"
-                      backgroundColor={themeMode === value ? '$color4' : 'transparent'}
-                      hoverStyle={{ backgroundColor: themeMode === value ? '$color4' : '$color3' }}
+                      position="relative"
+                      backgroundColor="transparent"
+                      hoverStyle={{ backgroundColor: themeMode === value ? 'transparent' : '$color3' }}
                       onPress={() => setThemeMode(value)}
                     >
+                      {themeMode === value && <GlideMark group="theme-mode" className="sid-glide-fill" />}
                       <Icon size={13} />
                       <Text
                         fontSize={12}
@@ -218,7 +223,7 @@ const TopNav: FC<TopNavProps> = ({
                   <Text fontSize={12} fontWeight="500" color="$color10">
                     Style
                   </Text>
-                  <XStack gap={4} flexWrap="wrap">
+                  <XStack className="sid-glide-list" gap={4} flexWrap="wrap">
                     {styleOptions.map((style) => (
                       <XStack
                         key={style}
@@ -226,10 +231,12 @@ const TopNav: FC<TopNavProps> = ({
                         paddingVertical={4}
                         borderRadius={4}
                         cursor="pointer"
-                        backgroundColor={themeStyle === style ? '$color4' : 'transparent'}
-                        hoverStyle={{ backgroundColor: themeStyle === style ? '$color4' : '$color3' }}
+                        position="relative"
+                        backgroundColor="transparent"
+                        hoverStyle={{ backgroundColor: themeStyle === style ? 'transparent' : '$color3' }}
                         onPress={() => setThemeStyle(style)}
                       >
+                        {themeStyle === style && <GlideMark group="theme-style" className="sid-glide-fill" />}
                         <Text
                           fontSize={12}
                           textTransform="capitalize"

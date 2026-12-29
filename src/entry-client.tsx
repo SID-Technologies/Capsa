@@ -1,6 +1,7 @@
 // Fonts are loaded by src/theme/fonts.ts (imported via the Tamagui config).
 import './highlight.css';
 import './docs.css';
+import './motion.css';
 
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';

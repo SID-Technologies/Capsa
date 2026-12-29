@@ -224,7 +224,11 @@ export function useDoc(rawSlug: string | undefined) {
     };
   }, [slug]);
 
-  return { doc, isLoading, error };
+  // Until the effect above catches up with a new slug, `doc` is the previous
+  // page. Show the new one at once if it's loaded, and never the old one.
+  const current = doc?.slug === slug ? doc : ((slug && docCache.get(slug)) ?? null);
+  if (current) return { doc: current, isLoading: false, error: null };
+  return { doc: null, isLoading: isLoading || doc !== null, error };
 }
 
 // ── Search ──────────────────────────────────────────────────────────────

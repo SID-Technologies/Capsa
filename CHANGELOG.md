@@ -15,6 +15,9 @@ to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Breadcrumbs link to the docs index and the page's section.
 - The phone menu has the section tabs, and there's a search button in the top bar.
 - Every page is served as Markdown at its URL plus `.md`; `llms.txt` links to these.
+- Motion: pages fade into each other, highlights slide to the selected item, sidebar
+  groups open smoothly, and the landing title rises into focus. All of it is off for
+  readers who ask for reduced motion.
 - `pnpm check:dist` checks every link and heading anchor in the built site.
 
 ### Changed
@@ -29,4 +32,5 @@ to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The closed phone menu cast a shadow on the left edge of the page, and its links
   could be reached with Tab.
+- Going back to a page read earlier starts at the top, not where the last page was scrolled.
 - Sidebar groups, search and section tabs work from the keyboard.

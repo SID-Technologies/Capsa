@@ -8,6 +8,7 @@ import type { ResolvedGroup, ResolvedItem } from '../../hooks/useNavigation';
 import { normalizeSlug } from '../../hooks/useDocs';
 import { anchorNavProps } from '../../lib/navLink';
 import { NavIcon } from '../../lib/navIcons';
+import { GlideMark } from '../motion/GlideMark';
 import { useCommandPalette } from './CommandPalette';
 
 interface SidebarProps {
@@ -48,6 +49,7 @@ const Sidebar: FC<SidebarProps> = ({ groups, fullWidth = false, onNavigate }) =>
         key={slug}
         {...anchorNavProps(`/docs/${slug}`, () => go(slug))}
         aria-current={active ? 'page' : undefined}
+        position="relative"
         alignItems="center"
         paddingVertical="$1.5"
         paddingRight="$2"
@@ -56,10 +58,11 @@ const Sidebar: FC<SidebarProps> = ({ groups, fullWidth = false, onNavigate }) =>
         borderRadius="$md"
         cursor="pointer"
         borderLeftWidth={2}
-        borderLeftColor={active ? '$accent' : 'transparent'}
-        backgroundColor={active ? '$color4' : 'transparent'}
-        hoverStyle={{ backgroundColor: active ? '$color4' : '$color3' }}
+        borderLeftColor="transparent"
+        backgroundColor="transparent"
+        hoverStyle={{ backgroundColor: active ? 'transparent' : '$color3' }}
       >
+        {active && <GlideMark group={fullWidth ? 'drawer' : 'sidebar'} className="sid-glide-page" />}
         <Text fontSize={13.5} fontWeight={active ? '600' : '400'} color={active ? '$color12' : '$color10'}>
           {title}
         </Text>
@@ -123,16 +126,19 @@ const Sidebar: FC<SidebarProps> = ({ groups, fullWidth = false, onNavigate }) =>
               {group.tag}
             </Text>
           )}
-          <XStack rotate={isCollapsed ? '0deg' : '90deg'} opacity={0.5}>
+          <XStack className="sid-caret" rotate={isCollapsed ? '0deg' : '90deg'} opacity={0.5}>
             <CaretRight size={13} />
           </XStack>
         </XStack>
 
-        {!isCollapsed && (
-          <YStack gap={1} marginTop="$1">
-            {group.items.map((item) => renderItem(item, depth + 1, key))}
-          </YStack>
-        )}
+        {/* Always rendered, so it can open and close smoothly. */}
+        <div className="sid-collapse" data-closed={isCollapsed || undefined} inert={isCollapsed}>
+          <div className="sid-collapse-inner">
+            <YStack gap={1} paddingTop="$1">
+              {group.items.map((item) => renderItem(item, depth + 1, key))}
+            </YStack>
+          </div>
+        </div>
       </YStack>
     );
   };
@@ -142,7 +148,7 @@ const Sidebar: FC<SidebarProps> = ({ groups, fullWidth = false, onNavigate }) =>
 
   return (
     <YStack
-      className="sid-sidebar"
+      className={fullWidth ? 'sid-sidebar' : 'sid-sidebar sid-sidebar-fixed'}
       width={fullWidth ? '100%' : 280}
       minWidth={fullWidth ? undefined : 280}
       height="100%"
@@ -191,7 +197,9 @@ const Sidebar: FC<SidebarProps> = ({ groups, fullWidth = false, onNavigate }) =>
       </YStack>
 
       <ScrollView flex={1} paddingBottom="$6" showsVerticalScrollIndicator={false}>
-        <YStack paddingTop="$2">{groups.map((g) => renderGroup(g, 0, 'root'))}</YStack>
+        <YStack className="sid-glide-list" paddingTop="$2">
+          {groups.map((g) => renderGroup(g, 0, 'root'))}
+        </YStack>
       </ScrollView>
     </YStack>
   );

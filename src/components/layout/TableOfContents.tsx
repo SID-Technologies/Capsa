@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { FC, MouseEvent } from 'react';
 
 import type { TocEntry } from '../../lib/markdown';
+import { prefersReducedMotion } from '../../lib/reducedMotion';
+import { GlideMark } from '../motion/GlideMark';
 
 interface TableOfContentsProps {
   headings: TocEntry[];
@@ -13,8 +15,7 @@ function jumpTo(id: string) {
     const el = document.getElementById(id);
     if (!el) return;
     e.preventDefault();
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
     window.history.pushState(null, '', `#${id}`);
   };
 }
@@ -27,6 +28,7 @@ const Links: FC<TableOfContentsProps & { activeId?: string | null; onPick?: () =
   <ul>
     {headings.map(({ id, text, level }) => (
       <li key={id}>
+        {id === activeId && <GlideMark group="toc" className="sid-glide-toc" />}
         <a
           href={`#${id}`}
           className="sid-toc-link"
