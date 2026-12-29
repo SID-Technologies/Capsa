@@ -1,20 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { MDXProvider } from '@mdx-js/react';
 import { Helmet } from 'react-helmet-async';
-import { XStack, YStack, Paragraph, Spinner, H1, Text } from 'tamagui';
+import { XStack, YStack, Spinner, Text } from 'tamagui';
 import { ArrowLeft, ArrowRight, PencilSimple } from '@phosphor-icons/react';
 
 import { useDoc, useDocMeta, normalizeSlug } from '../../hooks/useDocs';
 import { anchorNavProps } from '../../lib/navLink';
 import { useNavigation } from '../../hooks/useNavigation';
 import { formatDate } from '../../lib/markdown';
-import type { TocEntry } from '../../lib/markdown';
+import { spaClick } from '../../lib/navLink';
+import { sectionId } from '../../lib/navSections';
 import mdxComponents from '../../components/markdown/mdxComponents';
-import TableOfContents from '../../components/layout/TableOfContents';
+import TableOfContents, { MobileTableOfContents } from '../../components/layout/TableOfContents';
 import DocFeedback from '../../components/layout/DocFeedback';
 import Footer from '../../components/layout/Footer';
 import PageActions from '../../components/markdown/PageActions';
+import { NotFound } from '../NotFoundPage';
 import { track } from '../../lib/analytics';
 import { SITE_NAME, docEditUrl } from '../../lib/site';
 
@@ -28,25 +30,6 @@ export default function DocPage() {
   const { doc, isLoading, error } = useDoc(slug);
   const meta = useDocMeta(slug);
   const { orderedPages } = useNavigation(slug, pathname);
-
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [headings, setHeadings] = useState<TocEntry[]>([]);
-
-  useLayoutEffect(() => {
-    const root = contentRef.current;
-    if (!root || !doc) {
-      setHeadings([]);
-      return;
-    }
-    const nodes = root.querySelectorAll<HTMLElement>('h2[id], h3[id]');
-    setHeadings(
-      Array.from(nodes).map((el) => ({
-        id: el.id,
-        text: el.textContent ?? '',
-        level: Number(el.tagName.slice(1)),
-      })),
-    );
-  }, [doc]);
 
   useLayoutEffect(() => {
     if (!doc || !hash) return;
@@ -69,14 +52,7 @@ export default function DocPage() {
     );
   }
 
-  if (error || !doc) {
-    return (
-      <YStack flex={1} alignItems="center" justifyContent="center" padding="$8" gap="$3">
-        <H1 fontSize="$9">404</H1>
-        <Paragraph color="$colorPress">{error || 'Document not found'}</Paragraph>
-      </YStack>
-    );
-  }
+  if (error || !doc) return <NotFound />;
 
   const idx = orderedPages.findIndex((p) => p.slug === slug);
   const prev = idx > 0 ? orderedPages[idx - 1] : undefined;
@@ -85,6 +61,14 @@ export default function DocPage() {
   // Frontmatter title (via the manifest) beats the filename-derived one —
   // e.g. "v0.2.0 — …" instead of "V0 2 0" for changelog entries.
   const pageTitle = meta?.title ?? doc.title;
+
+  // Docs / <section> / <page>. Changelog entries belong to their own listing.
+  const group = orderedPages[idx]?.group;
+  const section =
+    doc.category === 'changelog'
+      ? { label: 'Changelog', href: '/docs/changelog' }
+      : group && { label: group, href: `/docs#${sectionId(group)}` };
+  const crumbs = [{ label: 'Docs', href: '/docs' }, ...(section ? [section] : [])];
 
   return (
     <XStack flex={1} height="100%" minHeight={0}>
@@ -103,15 +87,18 @@ export default function DocPage() {
           <YStack flex={1} maxWidth={768} paddingVertical="$7" paddingHorizontal="$3" minWidth={0}>
             {/* Breadcrumb + page actions */}
             <XStack alignItems="center" gap="$2" marginBottom="$4" flexWrap="wrap" rowGap="$2">
-              <Text fontSize={12} color="$colorPress" textTransform="capitalize">
-                {doc.category.replace(/-/g, ' ')}
-              </Text>
-              <Text fontSize={12} color="$colorPress">
-                /
-              </Text>
-              <Text fontSize={12} color="$color11" fontWeight="500">
-                {pageTitle}
-              </Text>
+              <nav className="sid-crumbs" aria-label="Breadcrumb">
+                <ol>
+                  {crumbs.map(({ label, href }) => (
+                    <li key={href}>
+                      <a href={href} onClick={spaClick(() => navigate(href))}>
+                        {label}
+                      </a>
+                    </li>
+                  ))}
+                  <li aria-current="page">{pageTitle}</li>
+                </ol>
+              </nav>
               {/* Dated docs (changelog entries) show their date inline. */}
               {meta?.date && (
                 <Text fontSize={12} color="$colorPress">
@@ -123,18 +110,34 @@ export default function DocPage() {
               </XStack>
             </XStack>
 
+            <MobileTableOfContents key={slug} headings={doc.toc} />
+
             {/* data-pagefind-body scopes the build-time search index to the
                 article — without it Pagefind would index the sidebar/nav text
                 on every page. Pages lacking the attribute (e.g. the docs
                 index) are skipped entirely. */}
-            <div ref={contentRef} data-pagefind-body>
+            <div data-pagefind-body>
               <MDXProvider components={mdxComponents}>
                 <doc.Component />
               </MDXProvider>
             </div>
 
-            {/* Edit on GitHub — the visible trust link (also in PageActions). */}
-            <XStack justifyContent="flex-end" marginTop="$4">
+            {/* When it last changed, and a link to change it (also in PageActions). */}
+            <XStack
+              justifyContent="space-between"
+              alignItems="center"
+              flexWrap="wrap"
+              gap="$2"
+              marginTop="$6"
+            >
+              {/* Changelog entries already show their release date at the top. */}
+              {meta?.updated && !meta.date ? (
+                <Text fontSize={12.5} color="$colorPress">
+                  Last updated <time dateTime={meta.updated}>{formatDate(meta.updated)}</time>
+                </Text>
+              ) : (
+                <span />
+              )}
               <a
                 className="sid-edit-link"
                 href={docEditUrl(slug ?? '')}
@@ -168,7 +171,7 @@ export default function DocPage() {
                     <XStack alignItems="center" gap="$1.5">
                       <ArrowLeft size={13} />
                       <Text fontSize={11} color="$colorPress">
-                        Previous
+                        Previous{prev.group !== group && ` in ${prev.group}`}
                       </Text>
                     </XStack>
                     <Text fontSize={14} fontWeight="600" color="$color12" marginTop="$1">
@@ -193,7 +196,7 @@ export default function DocPage() {
                   >
                     <XStack alignItems="center" gap="$1.5">
                       <Text fontSize={11} color="$colorPress">
-                        Next
+                        Next{next.group !== group && ` in ${next.group}`}
                       </Text>
                       <ArrowRight size={13} />
                     </XStack>
@@ -220,7 +223,7 @@ export default function DocPage() {
         display="none"
         $lg={{ display: 'flex' }}
       >
-        <TableOfContents headings={headings} />
+        <TableOfContents headings={doc.toc} />
       </YStack>
     </XStack>
   );

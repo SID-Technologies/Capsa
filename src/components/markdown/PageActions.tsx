@@ -14,16 +14,16 @@ import { docEditUrl } from '../../lib/site';
 
 // Mintlify-style content-layer dropdown: copy the page as Markdown, view the
 // raw .md, or open it in an LLM. Zero backend, zero token cost — the user's own
-// assistant does the work. Per-page markdown is emitted to /md/<slug>.md by the
-// search-index build plugin.
+// assistant does the work. Every page's Markdown is at its URL plus .md, written
+// by the search-index build plugin.
 
 export default function PageActions({ slug }: { slug: string }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  const mdUrl = `/md/${slug}.md`;
-  const pageUrl = typeof window !== 'undefined' ? `${window.location.origin}/docs/${slug}` : '';
+  const mdUrl = `/docs/${slug}.md`;
+  const pageUrl = typeof window !== 'undefined' ? `${window.location.origin}/docs/${slug}.md` : '';
   const prompt = `Read ${pageUrl} and help me with my questions about it.`;
 
   useEffect(() => {
@@ -31,14 +31,21 @@ export default function PageActions({ slug }: { slug: string }) {
     const onDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [open]);
 
   const copyPage = async () => {
     try {
       const md = await fetch(mdUrl).then((r) => (r.ok ? r.text() : ''));
-      await navigator.clipboard.writeText(md || pageUrl);
+      await navigator.clipboard.writeText(md || window.location.href);
       setCopied(true);
       track('docs_copy_page', { slug });
       setTimeout(() => setCopied(false), 1500);
@@ -58,6 +65,7 @@ export default function PageActions({ slug }: { slug: string }) {
         type="button"
         className="sid-pageactions-btn sid-pageactions-caret"
         aria-label="More actions"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
         <CaretDown size={14} />

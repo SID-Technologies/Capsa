@@ -84,10 +84,13 @@ test('doc routes ship real body content for no-JS crawlers', async ({ request })
   expect(html).toContain('id="capsa-theme-vars"');
 });
 
-test('docs index route is prerendered with category cards', async ({ request }) => {
+test('docs index route is prerendered with every page and its description', async ({ request }) => {
   const html = await (await request.get('/docs/')).text();
   const root = html.split('<div id="root">')[1] ?? '';
   expect(root).toContain('Getting Started');
+  expect(root).toContain('href="/docs/guides/theming"');
+  expect(root).toContain('href="/docs/deploy/cloudflare"');
+  expect(root).toContain('free, global, and fast'); // a page's description
 });
 
 test('prerendered page hydrates without discarding DOM (light)', async ({ page }) => {
@@ -178,14 +181,32 @@ test('landing page hydrates without discarding DOM', async ({ page }) => {
   await expectHydrated(page, '/');
 });
 
-test('SPA fallback for non-prerendered routes renders cleanly', async ({ page }) => {
-  // Unknown URLs are served the landing-page HTML (dist/index.html is the
-  // static-host fallback). The route marker must force a clean client render
-  // — never a hydration of home markup against a 404 tree.
-  const errors = collectHydrationErrors(page);
-  await page.goto('/docs/this-page-does-not-exist', { waitUntil: 'networkidle' });
-  await expect(page.locator('#root')).toContainText('404');
-  expect(errors).toEqual([]);
+for (const path of ['/this-page-does-not-exist', '/docs/this-page-does-not-exist']) {
+  test(`${path} answers 404 and says so`, async ({ page, request }) => {
+    const res = await request.get(path);
+    expect(res.status()).toBe(404);
+    const html = await res.text();
+    expect(html).toContain('Page not found');
+    expect(html).toContain('name="robots" content="noindex"');
+
+    // The route marker ("/404") doesn't match, so the browser renders from
+    // scratch — never hydrates against another route's tree.
+    const errors = collectHydrationErrors(page);
+    await page.goto(path, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+    await page.getByRole('link', { name: 'All docs' }).click();
+    await expect(page).toHaveURL(/\/docs$/);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('every page is also served as Markdown at its URL plus .md', async ({ request }) => {
+  const res = await request.get('/docs/guides/theming.md');
+  expect(res.ok()).toBe(true);
+  expect(await res.text()).toMatch(/^# Theming/);
+  const html = await (await request.get('/docs/guides/theming')).text();
+  expect(html).toContain('type="text/markdown" href="/docs/guides/theming.md"');
+  expect(await (await request.get('/llms.txt')).text()).toContain('/docs/guides/theming.md)');
 });
 
 test('home is reserved — absent from manifest and search', async ({ request }) => {
@@ -234,10 +255,9 @@ test('changelog stays out of the Documentation sidebar and docs index', async ({
   expect(sidebar).not.toContain('v0.1.0');
   const index = await (await request.get('/docs/')).text();
   const indexRoot = index.split('<div id="root">')[1] ?? '';
-  // No changelog CATEGORY CARD on the docs index (cards render <h3> labels;
-  // the TopNav tab and the "Changelog" guide's sidebar links are spans).
-  expect(indexRoot).not.toMatch(/<h3[^>]*>Changelog</);
-  expect(indexRoot).toMatch(/<h3[^>]*>Guides</); // cards themselves render
+  // No changelog SECTION on the docs index (sections have <h2> labels).
+  expect(indexRoot).not.toMatch(/<h2[^>]*>Changelog</);
+  expect(indexRoot).toMatch(/<h2[^>]*>Guides</); // sections themselves render
 });
 
 test('changelog entries are searchable via pagefind', async ({ page }) => {
@@ -252,12 +272,15 @@ test('changelog entries are searchable via pagefind', async ({ page }) => {
   expect(hits).toContain('/docs/changelog/v0-2-0/');
 });
 
-test('Scalar route client-renders via the marker-mismatch fallback', async ({ page, request }) => {
-  // /docs/api is not prerendered; static hosts serve the landing-page HTML as
-  // the SPA fallback. The route marker ("/") must not match, forcing a clean
-  // client render of the real route — never hydration of home markup.
-  const html = await (await request.get('/docs/api')).text();
-  expect(html).toContain('name="capsa-prerendered" content="/"');
+test('Scalar route has its own empty page and client-renders', async ({ page, request }) => {
+  // /docs/api can't be prerendered, but it needs a file or static hosts would
+  // answer 404. Empty root + no marker = a clean client render.
+  const res = await request.get('/docs/api');
+  expect(res.status()).toBe(200);
+  const html = await res.text();
+  expect(html).toContain('<title>API Reference — Capsa</title>');
+  expect(html).toContain('<div id="root"></div>');
+  expect(html).not.toContain('capsa-prerendered');
 
   const errors = collectHydrationErrors(page);
   await page.goto('/docs/api', { waitUntil: 'networkidle' });

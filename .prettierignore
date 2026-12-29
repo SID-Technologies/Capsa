@@ -10,5 +10,6 @@ public/sitemap.xml
 public/llms.txt
 public/llms-full.txt
 public/md
+public/docs
 # Docs prose — don't let Prettier reflow MDX content
 content

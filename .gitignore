@@ -14,6 +14,7 @@ public/sitemap.xml
 public/llms.txt
 public/llms-full.txt
 public/feed.xml
+public/docs/**/*.md
 public/md/
 
 # Playwright

@@ -47,6 +47,7 @@ const Sidebar: FC<SidebarProps> = ({ groups, fullWidth = false, onNavigate }) =>
       <XStack
         key={slug}
         {...anchorNavProps(`/docs/${slug}`, () => go(slug))}
+        aria-current={active ? 'page' : undefined}
         alignItems="center"
         paddingVertical="$1.5"
         paddingRight="$2"
@@ -73,6 +74,11 @@ const Sidebar: FC<SidebarProps> = ({ groups, fullWidth = false, onNavigate }) =>
     return (
       <YStack key={key} marginBottom="$3">
         <XStack
+          tag="button"
+          className="sid-reset-btn"
+          aria-expanded={!isCollapsed}
+          borderWidth={0}
+          backgroundColor="transparent"
           alignItems="center"
           gap="$2"
           paddingVertical="$1.5"
@@ -147,6 +153,8 @@ const Sidebar: FC<SidebarProps> = ({ groups, fullWidth = false, onNavigate }) =>
       {/* Search opener — opens the ⌘K palette. */}
       <YStack padding="$3" paddingBottom="$2">
         <XStack
+          tag="button"
+          className="sid-reset-btn"
           alignItems="center"
           backgroundColor="$color3"
           borderRadius="$lg"

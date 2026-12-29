@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { MDXProvider } from '@mdx-js/react';
 import { YStack, Spinner } from 'tamagui';
@@ -29,26 +28,15 @@ const homeComponents = {
 };
 
 export default function HomePage() {
-  const navigate = useNavigate();
   const { doc } = useDoc('home');
   const nav = useNavigation(undefined, '/');
-
-  const onTabSelect = (i: number) => {
-    const tab = nav.tabs[i];
-    if (!tab) return;
-    if (tab.href) navigate(tab.href);
-    else {
-      const first = nav.firstPage(i);
-      if (first) navigate(`/docs/${first}`);
-    }
-  };
 
   return (
     <YStack flex={1} height="100vh" overflow="hidden" backgroundColor="$background">
       <Helmet>
         <title>{SITE_NAME}</title>
       </Helmet>
-      <TopNav tabs={nav.tabs} activeTab={-1} onTabSelect={onTabSelect} showMenu={false} />
+      <TopNav tabs={nav.tabs} activeTab={-1} tabHref={nav.tabHref} showMenu={false} />
       <YStack flex={1} overflow="scroll">
         <YStack alignItems="center" paddingHorizontal="$5" paddingBottom="$6">
           {doc ? (

@@ -65,12 +65,47 @@ html {
   width: 280px;
   max-width: 85vw;
   transform: translateX(-100%);
-  transition: transform 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    visibility 0.2s;
   z-index: 1001;
-  box-shadow: 2px 0 16px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  outline: none;
+  /* Hidden, not just moved away: its shadow showed on the page's left edge. */
+  visibility: hidden;
 }
 .sid-drawer-panel.open {
   transform: translateX(0);
+  visibility: visible;
+  /* Visible at once, so it can take focus as it slides in. */
+  transition: transform 0.2s ease;
+  box-shadow: 2px 0 16px rgba(0, 0, 0, 0.25);
+}
+.sid-drawer-body {
+  flex: 1;
+  min-height: 0;
+}
+.sid-drawer-tabs {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--borderColor);
+}
+.sid-drawer-tabs a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--color10);
+  text-decoration: none;
+}
+.sid-drawer-tabs a[aria-current] {
+  color: var(--color12);
+  font-weight: 600;
 }
 /* The sticky sidebar takes over at the md breakpoint (768px). */
 @media (min-width: 768px) {
@@ -231,13 +266,211 @@ html {
 .sid-toc-col {
   overflow-y: auto;
 }
+.sid-toc {
+  padding: 32px 12px 32px 20px;
+}
+.sid-toc-title {
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--color10);
+}
+.sid-toc ul,
+.sid-toc-mobile ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 .sid-toc-link {
-  opacity: 0.92;
+  display: block;
+  padding: 4px 0 4px 10px;
+  border-left: 2px solid var(--borderColor);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color10);
+  text-decoration: none;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.sid-toc-link[data-level='3'] {
+  padding-left: 22px;
 }
 .sid-toc-link:hover {
-  opacity: 1;
-  color: var(--toc-hover) !important;
-  border-left-color: var(--toc-hover) !important;
+  color: var(--color12);
+  border-left-color: var(--color12);
+}
+.sid-toc-link[aria-current] {
+  color: var(--accent);
+  border-left-color: var(--accent);
+  font-weight: 600;
+}
+
+/* Where the column is hidden, the same list is a menu above the article. */
+.sid-toc-mobile {
+  margin-bottom: 20px;
+  border: 1px solid var(--borderColor);
+  border-radius: var(--radiusLg, 8px);
+}
+.sid-toc-mobile summary {
+  padding: 10px 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--color11);
+  cursor: pointer;
+}
+.sid-toc-mobile ul {
+  padding: 0 14px 12px;
+}
+.sid-toc-mobile .sid-toc-link {
+  padding-top: 7px;
+  padding-bottom: 7px;
+  font-size: 13.5px;
+}
+@media (min-width: 1024px) {
+  .sid-toc-mobile {
+    display: none;
+  }
+}
+
+/* ── Breadcrumb ────────────────────────────────────────────────────────── */
+.sid-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color11);
+}
+.sid-crumbs li + li::before {
+  content: '/';
+  margin: 0 8px;
+  color: var(--colorPress);
+}
+.sid-crumbs li[aria-current] {
+  font-weight: 500;
+}
+.sid-crumbs a {
+  color: var(--colorPress);
+  text-decoration: none;
+}
+.sid-crumbs a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* ── Docs index: every page by section ─────────────────────────────────── */
+.sid-index {
+  flex: 1;
+  height: 100%;
+  overflow-y: auto;
+  padding: 32px 24px;
+  color: var(--color12);
+}
+.sid-index-inner {
+  max-width: 860px;
+  margin: 0 auto;
+}
+.sid-index h1 {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 42px);
+  line-height: 1.15;
+}
+.sid-index-lead {
+  margin: 10px 0 0;
+  color: var(--color11);
+}
+.sid-index section {
+  margin-top: 36px;
+}
+.sid-index h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.sid-index ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sid-index li {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 2px 20px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-top: 1px solid var(--borderColor);
+  line-height: 1.5;
+}
+.sid-index li a {
+  font-weight: 500;
+  color: var(--color12);
+  text-decoration: none;
+}
+.sid-index li a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.sid-index li span {
+  font-size: 14.5px;
+  color: var(--color11);
+}
+@media (max-width: 767px) {
+  .sid-index li {
+    grid-template-columns: 1fr;
+  }
+  .sid-index-keys {
+    display: none;
+  }
+}
+
+/* ── Page not found ────────────────────────────────────────────────────── */
+.sid-notfound {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 15vh 24px 48px;
+  color: var(--color11);
+  line-height: 1.6;
+}
+.sid-notfound h1 {
+  margin: 0 0 12px;
+  font-size: 36px;
+  line-height: 1.2;
+  color: var(--color12);
+}
+.sid-notfound-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 24px;
+}
+.sid-notfound-links a,
+.sid-notfound-links button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Tamagui stacks rendered as <button>: drop the browser's button look. */
+button.sid-reset-btn {
+  appearance: none;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+}
+
+/* 100vh is taller than the screen while a phone's browser bar is showing. */
+.sid-shell {
+  height: 100dvh !important;
 }
 
 /* ── Page actions (copy / view-as-markdown / open-in-LLM) ──────────────── */
@@ -310,6 +543,8 @@ html {
   .sid-sidebar,
   .sid-topnav,
   .sid-toc,
+  .sid-toc-mobile,
+  .sid-pageactions,
   .sid-copy-btn,
   .sid-heading-anchor {
     display: none !important;

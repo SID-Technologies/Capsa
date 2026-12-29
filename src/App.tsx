@@ -10,6 +10,7 @@ import AuthGuard from './components/layout/AuthGuard';
 import DocsLayout from './components/layout/DocsLayout';
 import LoginPage from './pages/authentication/LoginPage';
 import HomePage from './pages/HomePage';
+import NotFoundPage from './pages/NotFoundPage';
 import DocPage from './pages/docs/DocPage';
 import DocsIndex from './pages/docs/DocsIndex';
 import ChangelogIndex from './pages/docs/ChangelogIndex';
@@ -58,6 +59,7 @@ const App: FC = () => {
         { path: '*', element: <DocPage /> },
       ],
     },
+    { path: '*', element: <NotFoundPage /> },
   ]);
 
   return (

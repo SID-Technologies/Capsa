@@ -12,10 +12,12 @@ import remarkGfm from 'remark-gfm';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
+import rehypeToc from './src/lib/rehype-toc';
 import remarkCodeTitle from './src/lib/remark-code-title';
 import remarkDirectiveCallouts from './src/lib/remark-directive-callouts';
 import { searchIndexPlugin } from './vite-plugins/search-index';
 import { prerenderPlugin } from './vite-plugins/prerender';
+import { static404Plugin } from './vite-plugins/static-404';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -36,8 +38,8 @@ export default defineConfig(({ isSsrBuild }) => ({
       // llms.txt — AI-agent discoverability (always emitted).
       llmsFile: path.resolve(__dirname, './public/llms.txt'),
       llmsFullFile: path.resolve(__dirname, './public/llms-full.txt'),
-      // Per-page raw markdown for the "Copy page" action (served at /md/<slug>.md).
-      pagesDir: path.resolve(__dirname, './public/md'),
+      // Per-page raw markdown, served at each page's URL plus .md.
+      pagesDir: path.resolve(__dirname, './public/docs'),
       // RSS feed of dated changelog entries — emitted only with a public base URL.
       rssFile: path.resolve(__dirname, './public/feed.xml'),
       siteTitle: process.env.VITE_SITE_NAME || 'Capsa',
@@ -60,7 +62,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         // ignoreMissing: don't fail the build on an unknown language fence
         // (e.g. ```mermaid / ```text). Highlighting runs at build time, so no
         // highlight.js ships in the client bundle.
-        rehypePlugins: [rehypeSlug, [rehypeHighlight, { ignoreMissing: true }]],
+        rehypePlugins: [rehypeSlug, rehypeToc, [rehypeHighlight, { ignoreMissing: true }]],
       }),
     },
     react(),
@@ -78,6 +80,7 @@ export default defineConfig(({ isSsrBuild }) => ({
       manifestFile: path.resolve(__dirname, './public/docs-manifest.json'),
       siteTitle: process.env.VITE_SITE_NAME || 'Capsa',
     }),
+    static404Plugin(),
   ],
 
   define: {

@@ -1,29 +1,22 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { ComponentType } from 'react';
 import { titleFromFilename } from '../lib/markdown';
+import type { TocEntry } from '../lib/markdown';
 import { track } from '../lib/analytics';
 
 // Vite glob import: every .mdx doc is compiled to a component and code-split.
-// Each loader resolves to a module whose default export is the MDX component.
-const docModules = import.meta.glob<{ default: ComponentType }>('/content/**/*.mdx');
+// Each loader resolves to a module whose default export is the MDX component,
+// plus the page's headings (added by lib/rehype-toc.ts).
+export interface DocModule {
+  default: ComponentType;
+  toc?: TocEntry[];
+}
+const docModules = import.meta.glob<DocModule>('/content/**/*.mdx');
 
 // content/home.mdx is a RESERVED file: when present, `/` renders it as the
 // landing page (App.tsx) and the build pipeline keeps it out of docs nav,
 // search, and the manifest. Static at build time in both client + SSR bundles.
 export const HAS_HOME = '/content/home.mdx' in docModules;
-
-export interface NavItem {
-  slug: string;
-  title: string;
-  category: string;
-  children?: NavItem[];
-}
-
-export interface NavCategory {
-  name: string;
-  label: string;
-  items: NavItem[];
-}
 
 // Build-time manifest entry (mirrors vite-plugins/search-index ManifestEntry).
 export interface ManifestEntry {
@@ -34,6 +27,7 @@ export interface ManifestEntry {
   order: number;
   product: string;
   date?: string; // ISO YYYY-MM-DD — set on changelog entries
+  updated?: string; // ISO YYYY-MM-DD — last commit that touched the file
 }
 
 // Optional per-product scope (4.1): when set, only that product's docs show.
@@ -67,13 +61,14 @@ let manifestCache: ManifestEntry[] | null = null;
 export const normalizeSlug = (slug: string | undefined): string | undefined =>
   slug ? slug.replace(/\/+$/, '') || undefined : undefined;
 
-function toLoadedDoc(slug: string, Component: ComponentType): LoadedDoc {
+function toLoadedDoc(slug: string, mod: DocModule): LoadedDoc {
   const parts = slug.split('/');
   return {
     slug,
     title: titleFromFilename(parts[parts.length - 1]),
     category: parts.length > 1 ? parts[0] : 'general',
-    Component,
+    Component: mod.default,
+    toc: mod.toc ?? [],
   };
 }
 
@@ -86,8 +81,8 @@ export function getManifestSync(): ManifestEntry[] | null {
   return manifestCache;
 }
 
-export function seedDoc(slug: string, Component: ComponentType): void {
-  docCache.set(slug, toLoadedDoc(slug, Component));
+export function seedDoc(slug: string, mod: DocModule): void {
+  docCache.set(slug, toLoadedDoc(slug, mod));
 }
 
 /** Resolve one doc's lazy chunk into the cache (used before hydrateRoot). */
@@ -97,24 +92,7 @@ export async function preloadDoc(rawSlug: string): Promise<void> {
   const loader = docModules[`/content/${slug}.mdx`];
   if (!loader) return;
   const mod = await loader();
-  docCache.set(slug, toLoadedDoc(slug, mod.default));
-}
-
-function buildNavTree(docs: ManifestEntry[]): NavCategory[] {
-  const categories = new Map<string, NavItem[]>();
-
-  for (const doc of docs) {
-    const category = doc.category || 'general';
-    if (!categories.has(category)) categories.set(category, []);
-    categories.get(category)!.push({ slug: doc.slug, title: doc.title, category });
-  }
-
-  return Array.from(categories.entries()).map(([name, items]) => ({
-    name,
-    label: titleFromFilename(name),
-    // Manifest already arrives sorted by (order, title) — preserve that.
-    items,
-  }));
+  docCache.set(slug, toLoadedDoc(slug, mod));
 }
 
 let manifestPromise: Promise<ManifestEntry[]> | null = null;
@@ -157,9 +135,7 @@ export function useDocsList() {
     };
   }, []);
 
-  const navTree = useMemo(() => buildNavTree(docs), [docs]);
-
-  return { docs, navTree, isLoading };
+  return { docs, isLoading };
 }
 
 export { loadManifest };
@@ -189,6 +165,7 @@ export interface LoadedDoc {
   title: string;
   category: string;
   Component: ComponentType;
+  toc: TocEntry[];
 }
 
 export function useDoc(rawSlug: string | undefined) {
@@ -231,7 +208,7 @@ export function useDoc(rawSlug: string | undefined) {
     loader()
       .then((mod) => {
         if (cancelled) return;
-        const loaded = toLoadedDoc(slug, mod.default);
+        const loaded = toLoadedDoc(slug, mod);
         docCache.set(slug, loaded);
         setDoc(loaded);
         setIsLoading(false);

@@ -1,25 +1,58 @@
 import { useEffect, useState } from 'react';
-import type { FC } from 'react';
-import { YStack, Paragraph, useTheme } from 'tamagui';
+import type { FC, MouseEvent } from 'react';
+
 import type { TocEntry } from '../../lib/markdown';
 
 interface TableOfContentsProps {
   headings: TocEntry[];
 }
 
+function jumpTo(id: string) {
+  return (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    e.preventDefault();
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    window.history.pushState(null, '', `#${id}`);
+  };
+}
+
+const Links: FC<TableOfContentsProps & { activeId?: string | null; onPick?: () => void }> = ({
+  headings,
+  activeId,
+  onPick,
+}) => (
+  <ul>
+    {headings.map(({ id, text, level }) => (
+      <li key={id}>
+        <a
+          href={`#${id}`}
+          className="sid-toc-link"
+          data-level={level}
+          aria-current={id === activeId ? 'location' : undefined}
+          onClick={(e) => {
+            // Close the phone menu first: the page is shorter once it has.
+            onPick?.();
+            jumpTo(id)(e);
+          }}
+        >
+          {text}
+        </a>
+      </li>
+    ))}
+  </ul>
+);
+
+// Right column (wide screens). It sits outside the scrolling column, so it stays
+// put without `position: sticky`. The headings come from the build (see
+// lib/rehype-toc.ts), so the list is in the prerendered HTML.
 const TableOfContents: FC<TableOfContentsProps> = ({ headings }) => {
   const [activeId, setActiveId] = useState<string | null>(null);
-  const theme = useTheme();
-
-  // Tamagui exposes theme tokens at runtime (not as CSS vars), so resolve the
-  // colors here rather than referencing var(--…) in inline styles.
-  const muted = theme.color10?.get() as string | undefined;
-  const strong = theme.color12?.get() as string | undefined;
-  const accent = theme.accent?.get() as string | undefined;
-  const border = theme.borderColor?.get() as string | undefined;
 
   useEffect(() => {
-    if (headings.length === 0) return;
+    setActiveId(null);
     const elements = headings
       .map((h) => document.getElementById(h.id))
       .filter((el): el is HTMLElement => el !== null);
@@ -41,65 +74,24 @@ const TableOfContents: FC<TableOfContentsProps> = ({ headings }) => {
     return () => observer.disconnect();
   }, [headings]);
 
-  // Rendered inside the fixed (non-scrolling) TOC column — no sticky needed.
+  if (headings.length === 0) return null;
   return (
-    <YStack paddingVertical="$7" paddingLeft="$5" paddingRight="$3">
-      {headings.length > 0 && (
-        <>
-          <Paragraph
-            fontFamily="$body"
-            fontSize={11}
-            fontWeight="700"
-            textTransform="uppercase"
-            letterSpacing={0.5}
-            marginBottom="$3"
-            color="$color10"
-          >
-            On this page
-          </Paragraph>
-          <YStack gap={2}>
-            {headings.map((heading) => {
-              const isActive = heading.id === activeId;
-              return (
-                <a
-                  key={heading.id}
-                  href={`#${heading.id}`}
-                  className="sid-toc-link"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    const el = document.getElementById(heading.id);
-                    if (el) {
-                      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      window.history.pushState(null, '', `#${heading.id}`);
-                    }
-                  }}
-                  style={{
-                    fontFamily: "'Space Grotesk', sans-serif",
-                    fontSize: 12.5,
-                    lineHeight: 1.5,
-                    color: isActive ? accent : muted,
-                    fontWeight: isActive ? 600 : 400,
-                    paddingLeft: 10 + (heading.level - 2) * 12,
-                    paddingTop: 4,
-                    paddingBottom: 4,
-                    display: 'block',
-                    textDecoration: 'none',
-                    cursor: 'pointer',
-                    borderLeft: `2px solid ${isActive ? accent : border}`,
-                    marginLeft: -1,
-                    // CSS hover (.sid-toc-link:hover) brightens to this:
-                    ['--toc-hover' as string]: strong,
-                    transition: 'color 0.15s ease, border-color 0.15s ease',
-                  }}
-                >
-                  {heading.text}
-                </a>
-              );
-            })}
-          </YStack>
-        </>
-      )}
-    </YStack>
+    <nav className="sid-toc" aria-label="On this page">
+      <p className="sid-toc-title">On this page</p>
+      <Links headings={headings} activeId={activeId} />
+    </nav>
+  );
+};
+
+/** The same list as a closed menu above the article, where the column is hidden. */
+export const MobileTableOfContents: FC<TableOfContentsProps> = ({ headings }) => {
+  const [open, setOpen] = useState(false);
+  if (headings.length < 2) return null;
+  return (
+    <details className="sid-toc-mobile" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>On this page</summary>
+      <Links headings={headings} onPick={() => setOpen(false)} />
+    </details>
   );
 };
 

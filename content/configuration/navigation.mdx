@@ -47,6 +47,17 @@ Groups that resolve to zero pages (for example, filtered out by product scoping)
 are hidden automatically — no empty headers.
 :::
 
+## Checked at build time
+
+- A page or folder listed here that doesn't exist **stops the build**, and the
+  error names it. A typo can't quietly drop a page from the sidebar.
+- A page that exists but isn't listed gets a **warning**, because readers could
+  only reach it by its URL. Add it, or set `hidden: true` in its frontmatter if
+  it's a draft.
+
+The docs index at `/docs` lists the same groups and pages, with each page's
+`description`.
+
 ## Icons
 
 `icon` takes a short name mapped to a Tabler icon in `src/lib/navIcons.tsx` —
