@@ -86,3 +86,15 @@ The body/heading font is **Space Grotesk**, loaded and configured entirely in
 `src/theme/fonts.ts` (the `@fontsource` weight imports live there too). Swap it
 by changing that one file — import your font's weight files and update
 `createFont`.
+
+## Motion
+
+The main curves and durations are CSS variables at the top of `src/motion.css`:
+
+| Variable | Used for |
+|----------|----------|
+| `--motion-fast` | Fades between pages |
+| `--motion-spring` | Sliding highlights and sidebar groups |
+| `--motion-enter` | The landing title and the phone menu |
+
+Readers whose system asks for reduced motion get none of it.

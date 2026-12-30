@@ -18,8 +18,8 @@ export function titleFromFilename(filename: string): string {
 }
 
 // A heading in the on-page table of contents.
-// Sourced from the rendered DOM (rehype-slug-generated ids) — see DocPage —
-// so TOC ids always match the real heading anchors. No second slugifier.
+// Collected at build time from rehype-slug's output (see rehype-toc.ts), so TOC
+// ids always match the real heading anchors. No second slugifier.
 export interface TocEntry {
   id: string;
   text: string;

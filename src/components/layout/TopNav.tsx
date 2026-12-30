@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { XStack, YStack, Paragraph, Button, Text, Separator, Popover } from 'tamagui';
-import { Sun, Moon, Desktop, SignOut, Gear, List, GithubLogo } from '@phosphor-icons/react';
+import { Sun, Moon, Desktop, SignOut, Gear, List, GithubLogo, MagnifyingGlass } from '@phosphor-icons/react';
 import { useThemeController } from '@/theme/themeController';
 import type { ThemeMode, ThemeStyle } from '@/theme/themeController';
 import { PINNED_THEME_STYLE } from '@/theme/themeController';
@@ -14,6 +14,8 @@ import { SITE_NAME, GITHUB_URL } from '../../lib/site';
 import { IS_PUBLIC } from '../../lib/auth';
 import { HAS_HOME } from '../../hooks/useDocs';
 import { anchorNavProps } from '../../lib/navLink';
+import { GlideMark } from '../motion/GlideMark';
+import { useCommandPalette } from './CommandPalette';
 
 const modeOptions: { value: ThemeMode; label: string; Icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', Icon: Sun },
@@ -30,10 +32,17 @@ interface TopNavProps {
   showMenu?: boolean;
   tabs?: NavTab[];
   activeTab?: number;
-  onTabSelect?: (index: number) => void;
+  tabHref?: (index: number) => string;
 }
 
-const TopNav: FC<TopNavProps> = ({ onMenuPress, showMenu = true, tabs = [], activeTab = 0, onTabSelect }) => {
+const TopNav: FC<TopNavProps> = ({
+  onMenuPress,
+  showMenu = true,
+  tabs = [],
+  activeTab = 0,
+  tabHref = () => '/docs',
+}) => {
+  const { open: openSearch } = useCommandPalette();
   const { logout } = useAuth();
   const { isDark, toggleTheme, themeMode, themeStyle, setThemeMode, setThemeStyle } = useThemeController();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -53,7 +62,7 @@ const TopNav: FC<TopNavProps> = ({ onMenuPress, showMenu = true, tabs = [], acti
       backgroundColor="$background"
       gap="$3"
     >
-      {/* Hamburger — mobile only (below md), and only when a sidebar exists. */}
+      {/* Hamburger — mobile only (below md). */}
       {showMenu && (
         <Button
           size="$2"
@@ -89,16 +98,19 @@ const TopNav: FC<TopNavProps> = ({ onMenuPress, showMenu = true, tabs = [], acti
           return (
             <XStack
               key={t.tab}
+              {...anchorNavProps(tabHref(i), () => navigate(tabHref(i)))}
+              aria-current={active ? 'true' : undefined}
+              position="relative"
               alignItems="center"
               gap="$2"
               height={56}
               paddingHorizontal="$3"
               cursor="pointer"
               borderBottomWidth={2}
-              borderBottomColor={active ? '$accent' : 'transparent'}
-              onPress={() => onTabSelect?.(i)}
-              hoverStyle={{ borderBottomColor: active ? '$accent' : '$borderColor' }}
+              borderBottomColor="transparent"
+              hoverStyle={{ borderBottomColor: active ? 'transparent' : '$borderColor' }}
             >
+              {active && <GlideMark group="tabs" className="sid-glide-underline" />}
               <NavIcon name={t.icon} size={15} />
               <Text
                 fontSize={14}
@@ -114,6 +126,18 @@ const TopNav: FC<TopNavProps> = ({ onMenuPress, showMenu = true, tabs = [], acti
 
       {/* Right controls */}
       <XStack marginLeft="auto" alignItems="center" gap="$2">
+        {/* Phones have no sidebar search box in view. */}
+        <Button
+          size="$2"
+          circular
+          chromeless
+          display="flex"
+          $md={{ display: 'none' }}
+          onPress={openSearch}
+          icon={<MagnifyingGlass size={16} />}
+          aria-label="Search"
+        />
+
         {GITHUB_URL && (
           <Button
             size="$2"
@@ -131,11 +155,12 @@ const TopNav: FC<TopNavProps> = ({ onMenuPress, showMenu = true, tabs = [], acti
           chromeless
           onPress={toggleTheme}
           icon={isDark ? <Sun size={16} /> : <Moon size={16} />}
+          aria-label="Switch between light and dark"
         />
 
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen} placement="bottom-end" offset={4}>
           <Popover.Trigger asChild>
-            <Button size="$2" circular chromeless icon={<Gear size={16} />} />
+            <Button size="$2" circular chromeless icon={<Gear size={16} />} aria-label="Appearance" />
           </Popover.Trigger>
 
           <Popover.Content
@@ -162,7 +187,7 @@ const TopNav: FC<TopNavProps> = ({ onMenuPress, showMenu = true, tabs = [], acti
                 <Text fontSize={12} fontWeight="500" color="$color10">
                   Mode
                 </Text>
-                <XStack gap={4}>
+                <XStack className="sid-glide-list" gap={4}>
                   {modeOptions.map(({ value, label, Icon }) => (
                     <XStack
                       key={value}
@@ -172,10 +197,12 @@ const TopNav: FC<TopNavProps> = ({ onMenuPress, showMenu = true, tabs = [], acti
                       gap={6}
                       alignItems="center"
                       cursor="pointer"
-                      backgroundColor={themeMode === value ? '$color4' : 'transparent'}
-                      hoverStyle={{ backgroundColor: themeMode === value ? '$color4' : '$color3' }}
+                      position="relative"
+                      backgroundColor="transparent"
+                      hoverStyle={{ backgroundColor: themeMode === value ? 'transparent' : '$color3' }}
                       onPress={() => setThemeMode(value)}
                     >
+                      {themeMode === value && <GlideMark group="theme-mode" className="sid-glide-fill" />}
                       <Icon size={13} />
                       <Text
                         fontSize={12}
@@ -196,7 +223,7 @@ const TopNav: FC<TopNavProps> = ({ onMenuPress, showMenu = true, tabs = [], acti
                   <Text fontSize={12} fontWeight="500" color="$color10">
                     Style
                   </Text>
-                  <XStack gap={4} flexWrap="wrap">
+                  <XStack className="sid-glide-list" gap={4} flexWrap="wrap">
                     {styleOptions.map((style) => (
                       <XStack
                         key={style}
@@ -204,10 +231,12 @@ const TopNav: FC<TopNavProps> = ({ onMenuPress, showMenu = true, tabs = [], acti
                         paddingVertical={4}
                         borderRadius={4}
                         cursor="pointer"
-                        backgroundColor={themeStyle === style ? '$color4' : 'transparent'}
-                        hoverStyle={{ backgroundColor: themeStyle === style ? '$color4' : '$color3' }}
+                        position="relative"
+                        backgroundColor="transparent"
+                        hoverStyle={{ backgroundColor: themeStyle === style ? 'transparent' : '$color3' }}
                         onPress={() => setThemeStyle(style)}
                       >
+                        {themeStyle === style && <GlideMark group="theme-style" className="sid-glide-fill" />}
                         <Text
                           fontSize={12}
                           textTransform="capitalize"

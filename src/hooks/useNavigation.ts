@@ -3,12 +3,14 @@ import { navigation } from '../navigation';
 import type { AutoPages, NavGroup, NavTab } from '../navigation';
 import { loadManifest, getManifestSync } from './useDocs';
 import type { ManifestEntry } from './useDocs';
-import { titleFromFilename } from '../lib/markdown';
 
 export interface ResolvedPage {
   type: 'page';
   slug: string;
   title: string;
+  description?: string;
+  /** The sidebar group the page is in. */
+  group: string;
 }
 export interface ResolvedGroup {
   type: 'group';
@@ -26,23 +28,27 @@ function isAuto(p: NavGroup['pages']): p is AutoPages {
   return !Array.isArray(p) && typeof (p as AutoPages).auto === 'string';
 }
 
-function titleFromSlug(slug: string): string {
-  return titleFromFilename(slug.split('/').pop() ?? slug);
-}
-
 function resolvePages(
   pages: NavGroup['pages'],
+  group: string,
   bySlug: Map<string, ManifestEntry>,
   byCategory: Map<string, ManifestEntry[]>,
 ): ResolvedItem[] {
+  const toPage = (e: ManifestEntry): ResolvedPage => ({
+    type: 'page',
+    slug: e.slug,
+    title: e.title,
+    description: e.description,
+    group,
+  });
   if (isAuto(pages)) {
-    return (byCategory.get(pages.auto) ?? []).map((e) => ({ type: 'page', slug: e.slug, title: e.title }));
+    return (byCategory.get(pages.auto) ?? []).map(toPage);
   }
   return pages
     .map((p): ResolvedItem | null => {
       if (typeof p === 'string') {
-        if (!bySlug.has(p)) return null; // skip pages filtered out (hidden / scope)
-        return { type: 'page', slug: p, title: bySlug.get(p)?.title ?? titleFromSlug(p) };
+        const entry = bySlug.get(p);
+        return entry ? toPage(entry) : null; // skip pages filtered out (hidden / scope)
       }
       return resolveGroup(p, bySlug, byCategory);
     })
@@ -56,7 +62,7 @@ function resolveGroup(
 ): ResolvedGroup {
   // Drop nested subgroups that resolved to nothing (e.g. a product filtered out
   // by VITE_PRODUCT scoping) so the sidebar never shows an empty group header.
-  const items = resolvePages(g.pages, bySlug, byCategory).filter(
+  const items = resolvePages(g.pages, g.group, bySlug, byCategory).filter(
     (it) => it.type === 'page' || flattenPages([it]).length > 0,
   );
   return {
@@ -77,8 +83,10 @@ export interface NavData {
   tabs: NavTab[];
   activeTab: number;
   groups: ResolvedGroup[];
-  /** First navigable page slug of a tab (for clicking the tab). */
-  firstPage: (tabIndex: number) => string | undefined;
+  /** Where a tab goes: its own link, or its first page. */
+  tabHref: (tabIndex: number) => string;
+  /** Every tab's top-level groups with their pages, for the docs index. */
+  sections: { group: string; pages: ResolvedPage[] }[];
   /** Ordered pages of the active tab, for prev/next. */
   orderedPages: ResolvedPage[];
   isLoading: boolean;
@@ -135,7 +143,8 @@ export function useNavigation(currentSlug: string | undefined, currentPath: stri
       tabs,
       activeTab,
       groups: resolvedPerTab[activeTab] ?? [],
-      firstPage: (i: number) => slugsPerTab[i]?.[0],
+      tabHref: (i: number) => tabs[i]?.href ?? (slugsPerTab[i]?.[0] ? `/docs/${slugsPerTab[i][0]}` : '/docs'),
+      sections: resolvedPerTab.flat().map((g) => ({ group: g.group, pages: flattenPages(g.items) })),
       orderedPages: pagesPerTab[activeTab] ?? [],
       isLoading: manifest === null,
     };

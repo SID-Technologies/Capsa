@@ -7,6 +7,8 @@ import {
   extractHeadings,
   parseEntry,
   buildSitemapXml,
+  sitemapPages,
+  withSitemapLine,
   buildRssXml,
   type SearchEntry,
 } from './search-index';
@@ -146,28 +148,63 @@ describe('parseEntry', () => {
 });
 
 describe('buildSitemapXml', () => {
-  it('emits a /docs/<slug> url per entry', () => {
-    const xml = buildSitemapXml('https://example.com', ['guides/theming', 'intro'], '2026-07-10', false);
-    expect(xml).toContain('<loc>https://example.com/docs/guides/theming</loc>');
-    expect(xml).toContain('<loc>https://example.com/docs/intro</loc>');
-    expect(xml).toContain('<lastmod>2026-07-10</lastmod>');
+  it('emits an absolute url per page, with its own date', () => {
+    const xml = buildSitemapXml('https://example.com', [
+      { path: '/docs/guides/theming', lastmod: '2026-07-10' },
+      { path: '/docs/intro', lastmod: '2026-08-18' },
+    ]);
+    expect(xml).toContain('<loc>https://example.com/docs/guides/theming</loc><lastmod>2026-07-10</lastmod>');
+    expect(xml).toContain('<loc>https://example.com/docs/intro</loc><lastmod>2026-08-18</lastmod>');
   });
 
-  it('includes the site root first when a landing page exists', () => {
-    const xml = buildSitemapXml('https://example.com', ['intro'], '2026-07-10', true);
-    expect(xml).toContain('<loc>https://example.com/</loc>');
-    expect(xml.indexOf('example.com/</loc>')).toBeLessThan(xml.indexOf('/docs/intro'));
-  });
-
-  it('omits the root when there is no landing page', () => {
-    const xml = buildSitemapXml('https://example.com', ['intro'], '2026-07-10', false);
-    expect(xml).not.toContain('<loc>https://example.com/</loc>');
+  it('leaves out the date when it is unknown', () => {
+    expect(buildSitemapXml('https://example.com', [{ path: '/docs/intro' }])).not.toContain('lastmod');
   });
 
   it('strips a trailing slash from the base URL', () => {
-    const xml = buildSitemapXml('https://example.com/', ['intro'], '2026-07-10', false);
+    const xml = buildSitemapXml('https://example.com/', [{ path: '/docs/intro' }]);
     expect(xml).toContain('https://example.com/docs/intro');
     expect(xml).not.toContain('example.com//docs');
+  });
+});
+
+describe('sitemapPages', () => {
+  const entry = (slug: string, updated?: string) => ({
+    slug,
+    title: slug,
+    category: slug.split('/')[0],
+    description: '',
+    order: 0,
+    product: '',
+    updated,
+  });
+
+  it('lists the landing page first when there is one', () => {
+    const docs = [entry('guides/a', '2026-01-02')];
+    expect(sitemapPages(docs, { updated: '2026-01-01' })[0]).toEqual({ path: '/', lastmod: '2026-01-01' });
+    expect(sitemapPages(docs)[0].path).toBe('/docs');
+  });
+
+  it('dates listings by their newest page', () => {
+    const pages = sitemapPages([
+      entry('guides/a', '2026-03-01'),
+      entry('changelog/v1', '2026-01-01'),
+      entry('changelog/v2', '2026-02-01'),
+    ]);
+    expect(pages.find((p) => p.path === '/docs')?.lastmod).toBe('2026-03-01');
+    expect(pages.find((p) => p.path === '/docs/changelog')?.lastmod).toBe('2026-02-01');
+  });
+
+  it('has no changelog listing without changelog entries', () => {
+    expect(sitemapPages([entry('guides/a')]).map((p) => p.path)).toEqual(['/docs', '/docs/guides/a']);
+  });
+});
+
+describe('withSitemapLine', () => {
+  it('adds the absolute sitemap URL once', () => {
+    const out = withSitemapLine('User-agent: *\nAllow: /\n', 'https://example.com/');
+    expect(out).toContain('\nSitemap: https://example.com/sitemap.xml\n');
+    expect(withSitemapLine(out, 'https://example.com')).toBe(out);
   });
 });
 

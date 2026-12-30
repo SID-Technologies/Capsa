@@ -2,20 +2,17 @@
 // Bundled separately via `vite build --ssr src/entry-server.tsx`.
 import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
-import type { ComponentType } from 'react';
 
 import { AppRoot, InnerApp } from './AppRoot';
 import { seedDoc, seedManifest } from './hooks/useDocs';
-import type { ManifestEntry } from './hooks/useDocs';
+import type { DocModule, ManifestEntry } from './hooks/useDocs';
 import { IS_PUBLIC } from './lib/auth';
 
 export { buildThemeVariablesCSS } from '@/theme/injectThemeVars';
 export type { ManifestEntry };
 
 // Every MDX doc, eagerly bundled — renderToString cannot await lazy chunks.
-const eagerDocs = import.meta.glob<{ default: ComponentType }>('/content/**/*.mdx', {
-  eager: true,
-});
+const eagerDocs = import.meta.glob<DocModule>('/content/**/*.mdx', { eager: true });
 
 export function seedServer(manifest: ManifestEntry[]): void {
   // Security invariant: gated content must never be baked into world-readable
@@ -27,7 +24,7 @@ export function seedServer(manifest: ManifestEntry[]): void {
   seedManifest(manifest);
   for (const [path, mod] of Object.entries(eagerDocs)) {
     const slug = path.replace(/^\/content\//, '').replace(/\.mdx$/, '');
-    seedDoc(slug, mod.default);
+    seedDoc(slug, mod);
   }
 }
 

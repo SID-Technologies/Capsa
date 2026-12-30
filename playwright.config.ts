@@ -4,22 +4,25 @@ import { defineConfig } from '@playwright/test';
 // Run `pnpm build` first (CI does; locally the preview server fails fast with
 // a clear error if dist/ is missing). Uses the installed Google Chrome
 // (channel: 'chrome') so no browser download is needed locally or in CI —
-// GitHub's ubuntu runners ship Chrome stable.
+// GitHub's ubuntu runners ship Chrome stable. Port taken? Set E2E_PORT.
+const port = Number(process.env.E2E_PORT || 4173);
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: `http://localhost:${port}`,
     channel: 'chrome',
     headless: true,
     viewport: { width: 1440, height: 900 },
   },
   webServer: {
-    command: 'pnpm preview --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
+    command: `pnpm preview --port ${port} --strictPort`,
+    url: `http://localhost:${port}`,
+    // Another project's preview may be on the port: fail instead of testing it.
+    reuseExistingServer: false,
     timeout: 30_000,
   },
 });

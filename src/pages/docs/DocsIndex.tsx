@@ -1,49 +1,53 @@
-import { useNavigate } from 'react-router-dom';
-import { YStack, H1, H3, Paragraph, XStack } from 'tamagui';
+import { useEffect } from 'react';
+import { Helmet } from 'react-helmet-async';
+import { useLocation, useNavigate } from 'react-router-dom';
 
-import { useDocsList } from '../../hooks/useDocs';
+import Footer from '../../components/layout/Footer';
+import { useNavigation } from '../../hooks/useNavigation';
+import { spaClick } from '../../lib/navLink';
+import { sectionId } from '../../lib/navSections';
 import { SITE_NAME } from '../../lib/site';
 
+/** /docs: every page in the sidebar, by section, with its description. */
 export default function DocsIndex() {
-  const { navTree: fullTree } = useDocsList();
+  const { sections, isLoading } = useNavigation(undefined, '/docs');
   const navigate = useNavigate();
-  // Changelog entries have their own tab + listing — no category card here.
-  const navTree = fullTree.filter((category) => category.name !== 'changelog');
+  const { hash } = useLocation();
+
+  // Breadcrumbs link to a section here (/docs#guides).
+  useEffect(() => {
+    if (hash && !isLoading) {
+      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
+    }
+  }, [hash, isLoading]);
 
   return (
-    <YStack flex={1} padding="$6" paddingTop="$4" gap="$6" overflow="scroll">
-      <YStack gap="$2">
-        <H1 fontWeight="700">{SITE_NAME} Documentation</H1>
-        <Paragraph size="$5" color="$colorPress">
-          Browse the docs below, or press ⌘K to search.
-        </Paragraph>
-      </YStack>
-
-      <XStack flexWrap="wrap" gap="$4">
-        {navTree.map((category) => (
-          <YStack
-            key={category.name}
-            width={280}
-            padding="$4"
-            borderWidth={1}
-            borderColor="$borderColor"
-            borderRadius="$lg"
-            gap="$2"
-            cursor="pointer"
-            hoverStyle={{ backgroundColor: '$backgroundHover', borderColor: '$color' }}
-            onPress={() => {
-              if (category.items.length > 0) {
-                navigate(`/docs/${category.items[0].slug}`);
-              }
-            }}
-          >
-            <H3 fontWeight="600">{category.label}</H3>
-            <Paragraph size="$3" color="$colorPress">
-              {category.items.length} {category.items.length === 1 ? 'doc' : 'docs'}
-            </Paragraph>
-          </YStack>
+    <div className="sid-index">
+      <Helmet>
+        <title>{`Documentation — ${SITE_NAME}`}</title>
+      </Helmet>
+      <div className="sid-index-inner">
+        <h1>{SITE_NAME} Documentation</h1>
+        <p className="sid-index-lead">
+          Every page, by section.<span className="sid-index-keys"> Press ⌘K or Ctrl K to search.</span>
+        </p>
+        {sections.map(({ group, pages }) => (
+          <section key={group} id={sectionId(group)} aria-labelledby={`h-${sectionId(group)}`}>
+            <h2 id={`h-${sectionId(group)}`}>{group}</h2>
+            <ul>
+              {pages.map((page) => (
+                <li key={page.slug}>
+                  <a href={`/docs/${page.slug}`} onClick={spaClick(() => navigate(`/docs/${page.slug}`))}>
+                    {page.title}
+                  </a>
+                  {page.description && <span>{page.description}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </XStack>
-    </YStack>
+        <Footer />
+      </div>
+    </div>
   );
 }

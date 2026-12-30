@@ -1,0 +1,164 @@
+/* Motion. The curves, durations and entrances are adapted from arc-library
+   (MIT, THIRD_PARTY_NOTICES.md), in plain CSS so there's no animation library
+   to ship. The sliding highlight is components/motion/GlideMark.tsx. */
+
+:root {
+  --motion-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Critically damped spring: fast start, smooth settle, no overshoot. */
+  /* prettier-ignore */
+  --motion-spring: linear(0, 0.0213, 0.0739, 0.1443, 0.2235, 0.305, 0.3849, 0.4606, 0.5305, 0.594, 0.6508, 0.7011, 0.7452, 0.7836, 0.8168, 0.8454, 0.8699, 0.8907, 0.9084, 0.9234, 0.9361, 0.9467, 0.9557, 0.9632, 0.9694, 0.9747, 0.979, 0.9826, 0.9857, 0.9882, 0.9902, 0.992, 0.9934, 0.9946, 0.9955, 0.9963, 1);
+  --motion-fast: 160ms;
+  --motion-slow: 480ms;
+  --motion-spring-time: 580ms;
+}
+
+/* ── Between pages (lib/navLink.ts) ────────────────────────────────────── */
+/* The old page fades into the new one. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-fast);
+}
+/* The top bar and sidebar hold still, so only their highlights move. Not on
+   phones, where the bar would be drawn over the menu as it closes. */
+@media (min-width: 768px) {
+  .sid-topbar {
+    view-transition-name: sid-topbar;
+  }
+  .sid-sidebar-fixed {
+    view-transition-name: sid-sidebar;
+  }
+  ::view-transition-old(sid-topbar),
+  ::view-transition-old(sid-sidebar) {
+    display: none;
+  }
+  ::view-transition-new(sid-topbar),
+  ::view-transition-new(sid-sidebar) {
+    animation: none;
+  }
+}
+
+/* ── Sliding highlight (GlideMark) ─────────────────────────────────────── */
+.sid-glide {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Fills sit behind the labels they slide past; the list keeps them in front
+   of its own background. */
+.sid-glide-list {
+  isolation: isolate;
+}
+.sid-glide-fill {
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color4);
+}
+.sid-glide-page {
+  z-index: -1;
+  left: -2px;
+  border-left: 2px solid var(--accent);
+  border-radius: inherit;
+  background: var(--color4);
+}
+/* Drawn over the item's own transparent bottom border. */
+.sid-glide-underline {
+  inset: auto 0 -2px;
+  height: 2px;
+  background: var(--accent);
+}
+.sid-glide-toc {
+  right: auto;
+  width: 2px;
+  background: var(--accent);
+}
+
+/* ── Sidebar groups ────────────────────────────────────────────────────── */
+.sid-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--motion-spring-time) var(--motion-spring);
+}
+.sid-collapse-inner {
+  min-height: 0;
+  /* Clipped only while it opens, so a highlight can slide in from another group. */
+  animation: sid-clip var(--motion-spring-time);
+  transition:
+    opacity var(--motion-slow) var(--motion-enter),
+    transform var(--motion-spring-time) var(--motion-spring);
+}
+.sid-collapse[data-closed] {
+  grid-template-rows: 0fr;
+}
+.sid-collapse[data-closed] > .sid-collapse-inner {
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  animation: none;
+  transition:
+    opacity var(--motion-fast) var(--motion-standard),
+    transform var(--motion-fast) var(--motion-standard),
+    visibility 0s var(--motion-fast);
+}
+@keyframes sid-clip {
+  from,
+  to {
+    overflow: hidden;
+  }
+}
+.sid-caret {
+  transition: transform var(--motion-spring-time) var(--motion-spring);
+}
+
+/* ── Landing page title: words rise into focus ─────────────────────────── */
+/* Runs on first paint without scripts, and always ends with the text visible.
+   The clip hides the rise through a feathered bottom edge; its padding, undone
+   by the margins, leaves room for descenders and the blur. */
+.sid-reveal-clip {
+  display: inline-block;
+  vertical-align: top;
+  padding: 0.1em 0.16em 0.24em;
+  margin: -0.1em -0.16em -0.24em;
+  mask-image: linear-gradient(#000 calc(100% - 0.18em), transparent);
+}
+.sid-reveal-word {
+  display: inline-block;
+  animation:
+    sid-rise 0.76s var(--motion-enter) var(--reveal-delay, 0s) backwards,
+    sid-fade 0.44s var(--motion-standard) var(--reveal-delay, 0s) backwards,
+    sid-focus 0.58s var(--motion-enter) var(--reveal-delay, 0s) backwards;
+}
+@keyframes sid-rise {
+  from {
+    transform: translateY(0.62em);
+  }
+}
+@keyframes sid-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sid-focus {
+  from {
+    filter: blur(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  .sid-collapse-inner,
+  .sid-reveal-word {
+    animation: none;
+  }
+  .sid-collapse,
+  .sid-collapse-inner,
+  .sid-collapse[data-closed] > .sid-collapse-inner,
+  .sid-caret,
+  .sid-drawer-panel,
+  .sid-drawer-panel.open,
+  .sid-drawer-overlay {
+    transition: none;
+  }
+}

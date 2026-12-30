@@ -1,10 +1,14 @@
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import { join, relative, dirname, resolve, sep } from 'node:path';
 import GithubSlugger from 'github-slugger';
 import matter from 'gray-matter';
 import type { Plugin, ResolvedConfig } from 'vite';
 
-import { escapeHtml, pageHtml } from './page-html';
+import { navigation } from '../src/navigation';
+import { lastCommitDates } from './git-dates';
+import { checkNavigation } from './nav-check';
+import type { NavProblems } from './nav-check';
+import { escapeHtml, pageHtml, withMarkdownLink } from './page-html';
 import type { ManifestEntry } from './page-html';
 
 // Build-time docs index. Walks the content/ tree and emits two files:
@@ -18,7 +22,10 @@ import type { ManifestEntry } from './page-html';
 // description, and OpenGraph tags. Link-preview bots don't execute JS, so
 // per-route head tags are what make shared docs links unfurl correctly —
 // static hosts (Cloudflare Pages, nginx) serve the per-route file when
-// present and fall back to the SPA index.html otherwise.
+// present.
+//
+// Every page is also published as Markdown at its URL plus .md, for the "Copy
+// page" action and for AI agents (llms.txt links to these copies).
 //
 // Frontmatter (gray-matter) supplies optional title/description/order/hidden/
 // product. Heading ids use github-slugger — the same lib rehype-slug uses — so
@@ -46,7 +53,7 @@ interface Options {
   siteUrl?: string; // base URL for sitemap + llms entries
   llmsFile?: string; // llms.txt (curated index for AI agents)
   llmsFullFile?: string; // llms-full.txt (concatenated content)
-  pagesDir?: string; // per-page raw markdown for the "Copy page" action
+  pagesDir?: string; // per-page raw markdown, served at /docs/<slug>.md
   rssFile?: string; // feed.xml — RSS of dated changelog entries (public deploys)
   siteTitle?: string;
 }
@@ -152,30 +159,36 @@ function buildEntry(contentDir: string, file: string): SearchEntry {
   return parseEntry(rel, raw);
 }
 
-export function buildSitemapXml(
-  siteUrl: string,
-  slugs: string[],
-  lastmod: string,
-  includeRoot: boolean,
-): string {
+export interface SitemapPage {
+  path: string; // "/", "/docs/guides/theming"
+  lastmod?: string; // left out when unknown — a wrong date is worse than none
+}
+
+export function buildSitemapXml(siteUrl: string, pages: SitemapPage[]): string {
   const base = siteUrl.replace(/\/$/, '');
-  const urls = [
-    // The landing page (content/home.mdx) lives at the site root.
-    ...(includeRoot ? [`  <url><loc>${base}/</loc><lastmod>${lastmod}</lastmod></url>`] : []),
-    ...slugs.map((slug) => `  <url><loc>${base}/docs/${slug}</loc><lastmod>${lastmod}</lastmod></url>`),
-  ].join('\n');
+  const urls = pages
+    .map(
+      ({ path, lastmod }) =>
+        `  <url><loc>${base}${path}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`,
+    )
+    .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
-function writeSitemap(
-  sitemapFile: string,
-  siteUrl: string,
-  slugs: string[],
-  lastmod: string,
-  includeRoot: boolean,
-): void {
-  mkdirSync(dirname(sitemapFile), { recursive: true });
-  writeFileSync(sitemapFile, buildSitemapXml(siteUrl, slugs, lastmod, includeRoot), 'utf-8');
+/** The landing page, the docs index, the changelog listing, then every doc. */
+export function sitemapPages(visible: ManifestEntry[], home?: { updated?: string }): SitemapPage[] {
+  const changelog = visible.filter((e) => e.category === 'changelog');
+  const newest = (entries: ManifestEntry[]) =>
+    entries
+      .map((e) => e.updated ?? '')
+      .sort()
+      .pop() || undefined;
+  return [
+    ...(home ? [{ path: '/', lastmod: home.updated }] : []),
+    { path: '/docs', lastmod: newest(visible) },
+    ...(changelog.length > 0 ? [{ path: '/docs/changelog', lastmod: newest(changelog) }] : []),
+    ...visible.map((e) => ({ path: `/docs/${e.slug}`, lastmod: e.updated })),
+  ];
 }
 
 // RSS 2.0 feed of dated changelog entries (newest first). Emitted only on
@@ -236,7 +249,7 @@ function writeLlms(opts: Options, visible: SearchEntry[]): void {
     for (const [cat, entries] of byCat) {
       lines.push(`## ${titleFromFilename(cat)}`, '');
       for (const e of entries) {
-        lines.push(`- [${e.title}](${url(e.slug)})${e.description ? `: ${e.description}` : ''}`);
+        lines.push(`- [${e.title}](${url(e.slug)}.md)${e.description ? `: ${e.description}` : ''}`);
       }
       lines.push('');
     }
@@ -260,14 +273,18 @@ function writeLlms(opts: Options, visible: SearchEntry[]): void {
   }
 }
 
-function generate(opts: Options): number {
+function generate(opts: Options): { count: number; nav: NavProblems } {
   const { contentDir, outFile, manifestFile, sitemapFile, siteUrl } = opts;
-  const all = walk(contentDir).map((f) => buildEntry(contentDir, f));
+  const dates = lastCommitDates(contentDir);
+  const all = walk(contentDir).map((f) => ({
+    ...buildEntry(contentDir, f),
+    updated: dates.get(relative(contentDir, f).replace(/\\/g, '/')),
+  }));
   // content/home.mdx is the reserved landing page (rendered at `/`, see
   // src/App.tsx) — it is NOT a doc: exclude it from search, the manifest,
   // llms.txt, per-page md, and /docs/* routes. Drafts (hidden: true) are
   // excluded from search and nav alike.
-  const hasHome = all.some((e) => e.slug === 'home');
+  const home = all.find((e) => e.slug === 'home');
   const visible = all.filter((e) => !e.hidden && e.slug !== 'home');
   visible.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 
@@ -276,7 +293,7 @@ function generate(opts: Options): number {
 
   // Slim manifest: nav + SEO + sitemap don't need headings/body.
   const manifest: ManifestEntry[] = visible.map(
-    ({ slug, title, category, description, order, product, date }) => ({
+    ({ slug, title, category, description, order, product, date, updated }) => ({
       slug,
       title,
       category,
@@ -284,20 +301,17 @@ function generate(opts: Options): number {
       order,
       product,
       ...(date ? { date } : {}),
+      ...(updated ? { updated } : {}),
     }),
   );
   mkdirSync(dirname(manifestFile), { recursive: true });
   writeFileSync(manifestFile, JSON.stringify(manifest), 'utf-8');
 
   if (sitemapFile && siteUrl) {
-    const lastmod = new Date().toISOString().slice(0, 10);
-    writeSitemap(
-      sitemapFile,
-      siteUrl,
-      visible.map((e) => e.slug),
-      lastmod,
-      hasHome,
-    );
+    mkdirSync(dirname(sitemapFile), { recursive: true });
+    writeFileSync(sitemapFile, buildSitemapXml(siteUrl, sitemapPages(visible, home)), 'utf-8');
+  } else if (sitemapFile) {
+    rmSync(sitemapFile, { force: true }); // left over from a build that had a URL
   }
 
   rssEmitted = false;
@@ -328,8 +342,22 @@ function generate(opts: Options): number {
     }
   }
 
-  return visible.length;
+  return { count: visible.length, nav: checkNavigation(navigation, all) };
 }
+
+/**
+ * Deploy files that need the site's absolute URL: the sitemap line in robots.txt,
+ * and a header naming the HTML page as the canonical copy of each .md file, so
+ * the two never compete in search results.
+ */
+export function withSitemapLine(robots: string, siteUrl: string): string {
+  if (/^sitemap:/im.test(robots)) return robots;
+  return `${robots.trimEnd()}\n\nSitemap: ${siteUrl.replace(/\/$/, '')}/sitemap.xml\n`;
+}
+
+export const markdownCanonicalHeader = (siteUrl: string): string =>
+  `\n# Markdown copies: the HTML page is the canonical one.\n/docs/*.md\n` +
+  `  Link: <${siteUrl.replace(/\/$/, '')}/docs/:splat>; rel="canonical"\n`;
 
 export function searchIndexPlugin(options: Options): Plugin {
   const isContentFile = (p: string) => p.startsWith(options.contentDir + sep) && /\.mdx?$/.test(p);
@@ -341,8 +369,19 @@ export function searchIndexPlugin(options: Options): Plugin {
       resolved = config;
     },
     buildStart() {
-      const n = generate(options);
-      this.info?.(`search-index: indexed ${n} docs`);
+      const { count, nav } = generate(options);
+      this.info?.(`search-index: indexed ${count} docs`);
+      if (nav.unlisted.length > 0) {
+        this.warn(
+          `not in the sidebar (src/navigation.ts), so only reachable by URL: ${nav.unlisted.join(', ')}. ` +
+            'Add them, or set `hidden: true` in their frontmatter.',
+        );
+      }
+      if (nav.missing.length > 0) {
+        const message = `src/navigation.ts lists pages that don't exist: ${nav.missing.join(', ')}`;
+        if (resolved?.command === 'build') this.error(message);
+        else this.warn(message);
+      }
     },
     // Fill the __CAPSA_*__ head placeholders from env (dev and build alike).
     transformIndexHtml(html) {
@@ -379,7 +418,7 @@ export function searchIndexPlugin(options: Options): Plugin {
       const siteUrl = options.siteUrl || env.VITE_SITE_URL;
       const manifest: ManifestEntry[] = JSON.parse(readFileSync(options.manifestFile, 'utf-8'));
       for (const entry of manifest) {
-        const html = pageHtml(shell, entry, siteName, siteUrl);
+        const html = withMarkdownLink(pageHtml(shell, entry, siteName, siteUrl), entry.slug);
         // Emit both directory-index and flat-file forms: static hosts resolve
         // the extensionless /docs/<slug> as either <slug>/index.html (nginx,
         // Cloudflare) or <slug>.html (sirv/vite preview, some CDNs).
@@ -389,13 +428,23 @@ export function searchIndexPlugin(options: Options): Plugin {
         writeFileSync(join(outDir, 'docs', `${entry.slug}.html`), html, 'utf-8');
       }
       this.info?.(`search-index: emitted ${manifest.length} per-route HTML pages`);
+
+      if (siteUrl) {
+        const edit = (file: string, change: (text: string) => string) => {
+          const dest = join(outDir, file);
+          const text = existsSync(dest) ? readFileSync(dest, 'utf-8') : '';
+          writeFileSync(dest, change(text), 'utf-8');
+        };
+        edit('robots.txt', (text) => withSitemapLine(text || 'User-agent: *\nAllow: /\n', siteUrl));
+        edit('_headers', (text) => text + markdownCanonicalHeader(siteUrl));
+      }
     },
     configureServer(server) {
       const regen = (p: string) => {
         if (!isContentFile(p)) return;
         try {
-          const n = generate(options);
-          server.config.logger.info(`search-index: regenerated (${n} docs)`);
+          const { count } = generate(options);
+          server.config.logger.info(`search-index: regenerated (${count} docs)`);
         } catch (e) {
           server.config.logger.error(`search-index: ${(e as Error).message}`);
         }

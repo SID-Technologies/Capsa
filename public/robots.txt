@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
 
-# sitemap.xml is generated at build when VITE_SITE_URL is set.
-Sitemap: /sitemap.xml
+# With VITE_SITE_URL set, the build adds the Sitemap line.
